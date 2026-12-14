@@ -1,0 +1,251 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Juno PM: incident impact brief (prototype)</title>
+<meta name="claude:search" content="A low-fidelity prototype of an incident impact brief. It shows customers grouped by tier, the total ARR potentially impacted, and three editable draft updates (status page, internal Slack, support team) with simulated send buttons. All customers and figures are synthetic. Looks like a plain, one-page internal incident brief.">
+
+<style>
+  body { font-family: system-ui, -apple-system, "Segoe UI", sans-serif; color: #1a1a1a; background: #f4f4f2; margin: 0; padding: 24px; line-height: 1.45; }
+  .wrap { max-width: 820px; margin: 0 auto; }
+  h1 { font-size: 18px; margin: 0 0 4px; }
+  .sub { color: #555; font-size: 13px; margin: 0 0 16px; }
+  .card { background: #fff; border: 1px solid #d4d4d0; border-radius: 6px; padding: 16px 18px; margin-bottom: 14px; }
+  .card h2 { font-size: 13px; text-transform: uppercase; letter-spacing: .05em; color: #555; margin: 0 0 8px; }
+  .note { font-size: 12px; color: #555; }
+  .big { font-size: 20px; font-weight: 600; margin: 0; }
+  table { width: 100%; border-collapse: collapse; font-size: 14px; }
+  th, td { text-align: left; padding: 6px 8px; border-bottom: 1px solid #e6e6e2; }
+  th { font-size: 12px; color: #555; font-weight: 600; }
+  td.num, th.num { text-align: right; font-variant-numeric: tabular-nums; }
+  tr.sub td { background: #f4f4f2; font-weight: 600; }
+  tr.total td { border-top: 2px solid #1a1a1a; font-weight: 700; }
+  .stamp { display: inline-block; font-size: 11px; font-weight: 700; letter-spacing: .04em; color: #8a1c1c; border: 1px solid #8a1c1c; border-radius: 3px; padding: 1px 6px; margin-left: 8px; vertical-align: middle; }
+  .draft { white-space: pre-wrap; font-size: 14px; background: #fafaf8; border: 1px dashed #bdbdb8; border-radius: 4px; padding: 10px 12px; margin: 8px 0 0; }
+  .tag { font-size: 12px; color: #555; }
+  textarea.edit { width: 100%; box-sizing: border-box; font: inherit; font-size: 14px; background: #fafaf8; border: 1px dashed #bdbdb8; border-radius: 4px; padding: 10px 12px; margin: 8px 0 0; resize: vertical; }
+  textarea.edit:focus { outline: 2px solid #3b5bdb; background: #fff; }
+  textarea.edit[readonly] { background: #eef6ee; border-color: #7aa87a; }
+  .bar { display: flex; flex-wrap: wrap; gap: 8px; align-items: center; margin-top: 8px; }
+  .bar .dest { font-size: 12px; color: #555; margin-right: auto; }
+  button { font: inherit; font-size: 13px; padding: 5px 12px; border-radius: 4px; border: 1px solid #1a1a1a; background: #fff; cursor: pointer; }
+  button.primary { background: #1a1a1a; color: #fff; }
+  button:disabled { opacity: .4; cursor: not-allowed; }
+  .warn { font-size: 12px; color: #8a1c1c; margin-top: 6px; }
+  .confirm { font-size: 13px; background: #fff7e0; border: 1px solid #d9b44a; border-radius: 4px; padding: 8px 10px; margin-top: 8px; }
+  .stamp.sent { color: #1f6b2d; border-color: #1f6b2d; }
+  footer { font-size: 13px; color: #333; text-align: center; margin-top: 18px; }
+</style>
+</head>
+<body>
+<div class="wrap">
+  <h1>Juno PM: incident impact brief, drafted after a detector flag.</h1>
+  <p class="sub">Prototype. All customers and figures are synthetic, and the platform name is illustrative only. Edit any draft below, then click its send button. Sending is simulated: nothing leaves this page.</p>
+
+  <div class="card">
+    <h2>Data note</h2>
+    <div class="note">Customer names and ARR kept (internal brief). Pricing, contract terms, ticket numbers, and individuals' names replaced. External wording never names a customer or states ARR.</div>
+  </div>
+
+  <div class="card">
+    <h2>Bottom line</h2>
+    <p class="big" id="bottomline"></p>
+    <div class="note" id="bottomnote"></div>
+  </div>
+
+  <div class="card">
+    <h2>Evidence</h2>
+    <div id="evidence"></div>
+    <div class="note" id="evidencenote"></div>
+  </div>
+
+  <div class="card">
+    <h2>Impact by tier</h2>
+    <table id="impact"></table>
+    <p class="note" id="impactnote"></p>
+  </div>
+
+  <div class="card">
+    <h2>Status page update <span class="stamp">DRAFT, NOT SENT. The PM reviews and sends.</span></h2>
+    <div class="note">External. No customer names, no ARR, no cause, no fix time.</div>
+    <div class="draft" id="d-status"></div>
+  </div>
+
+  <div class="card">
+    <h2>Internal Slack update <span class="stamp">DRAFT, NOT SENT. The PM reviews and sends.</span></h2>
+    <div class="draft" id="d-slack"></div>
+  </div>
+
+  <div class="card">
+    <h2>Support team update <span class="stamp">DRAFT, NOT SENT. The PM reviews and sends.</span></h2>
+    <div class="draft" id="d-support"></div>
+  </div>
+
+  <footer>Juno drafts and assembles. A human decides, sends, and commits to customers.</footer>
+</div>
+
+<script>
+  // All figures below come from this data. The page logic only calculates.
+  var PLATFORM = "Facebook";
+  var FLAG_TIME = "09:47";
+  var CRM_ASOF = "09:50";
+  var BASELINE_PER_HOUR = 1200;
+  var CURRENT_PER_HOUR = 450;
+
+  var customers = [
+    { name: "Retail Co. A",   tier: 1, base: 240, now: 90,  arrK: 480 },
+    { name: "Hotel Group B",  tier: 2, base: 160, now: 70,  arrK: 310 },
+    { name: "Telecom C",      tier: 1, base: 300, now: 105, arrK: 720 },
+    { name: "Food Brand D",   tier: 3, base: 90,  now: 40,  arrK: 215 },
+    { name: "Bank E",         tier: 1, base: 200, now: 80,  arrK: 390 }
+  ];
+
+  function pctDrop(base, now) { return ((base - now) / base) * 100; }
+  function fmtPct(n) { return n.toFixed(1) + "%"; }
+  function fmtK(n) { return "$" + n.toLocaleString("en-US") + "k"; }
+
+  // Calculations
+  var totalArr = customers.reduce(function (s, c) { return s + c.arrK; }, 0);
+  var platformDrop = pctDrop(BASELINE_PER_HOUR, CURRENT_PER_HOUR);
+  var tiers = [];
+  customers.forEach(function (c) { if (tiers.indexOf(c.tier) === -1) tiers.push(c.tier); });
+  tiers.sort();
+
+  function byTier(t) {
+    return customers.filter(function (c) { return c.tier === t; })
+                    .sort(function (a, b) { return b.arrK - a.arrK; });
+  }
+  function names(list) { return list.map(function (c) { return c.name; }).join(", "); }
+
+  // Bottom line
+  document.getElementById("bottomline").textContent =
+    customers.length + " customers potentially impacted. " + fmtK(totalArr) + " ARR potentially impacted.";
+  document.getElementById("bottomnote").textContent =
+    "Potentially impacted, not confirmed loss. No customer reports yet. Cause not established.";
+
+  // Evidence
+  document.getElementById("evidence").innerHTML =
+    "<table><tr><th>Platform</th><th class='num'>Baseline /hr</th><th class='num'>Last 2 hrs /hr</th><th class='num'>Drop</th></tr>" +
+    "<tr><td>" + PLATFORM + "</td><td class='num'>" + BASELINE_PER_HOUR.toLocaleString("en-US") +
+    "</td><td class='num'>" + CURRENT_PER_HOUR.toLocaleString("en-US") +
+    "</td><td class='num'>" + fmtPct(platformDrop) + "</td></tr></table>";
+  document.getElementById("evidencenote").textContent =
+    "Source: detector flag received " + FLAG_TIME + " (synthetic). Drop calculated, not estimated.";
+
+  // Impact table
+  var rows = "<tr><th>Customer</th><th>Tier</th><th class='num'>Mentions/hr (base → now)</th><th class='num'>Drop</th><th class='num'>ARR</th></tr>";
+  tiers.forEach(function (t) {
+    var list = byTier(t);
+    var sub = 0;
+    list.forEach(function (c) {
+      sub += c.arrK;
+      rows += "<tr><td>" + c.name + "</td><td>Tier " + c.tier + "</td><td class='num'>" + c.base + " → " + c.now +
+              "</td><td class='num'>" + fmtPct(pctDrop(c.base, c.now)) + "</td><td class='num'>" + fmtK(c.arrK) + "</td></tr>";
+    });
+    rows += "<tr class='sub'><td colspan='4'>Tier " + t + " subtotal (" + list.length + ")</td><td class='num'>" + fmtK(sub) + "</td></tr>";
+  });
+  rows += "<tr class='total'><td colspan='4'>ARR exposure (total)</td><td class='num'>" + fmtK(totalArr) + "</td></tr>";
+  document.getElementById("impact").innerHTML = rows;
+  document.getElementById("impactnote").textContent =
+    "Source: CRM (synthetic), as of " + CRM_ASOF + ". Calculated, not estimated. Potentially impacted, not confirmed loss.";
+
+  // Drafts (built only from the data above)
+  document.getElementById("d-status").textContent =
+    "Investigating: reduced mention volume from " + PLATFORM.replace(" (fictional)", "") + "\n\n" +
+    "We are investigating lower than expected mention volume from " + PLATFORM.replace(" (fictional)", "") +
+    ", first detected at " + FLAG_TIME + ". Data from this source may be incomplete while we investigate.\n\n" +
+    "Next update: [ETA placeholder]";
+
+  document.getElementById("d-slack").textContent =
+    "1. Detector flagged a collection discrepancy on " + PLATFORM.replace(" (fictional)", "") + " at " + FLAG_TIME +
+    ": mentions/hour down " + fmtPct(platformDrop) + " vs baseline (" + BASELINE_PER_HOUR.toLocaleString("en-US") + " to " + CURRENT_PER_HOUR + ").\n" +
+    "2. " + customers.length + " customers across " + tiers.length + " tiers potentially impacted; " + fmtK(totalArr) +
+    " ARR potentially impacted (CRM, as of " + CRM_ASOF + ").\n" +
+    "3. Cause not established. No customer reports yet. Owner: [owner placeholder]. Next update: [ETA placeholder].";
+
+  var supportLines = tiers.map(function (t) {
+    return "Tier " + t + ": " + names(byTier(t));
+  }).join("\n");
+  document.getElementById("d-support").textContent =
+    "Heads up: we detected reduced mention volume from " + PLATFORM.replace(" (fictional)", "") + " starting " + FLAG_TIME + ". " +
+    "No customer reports yet.\n\n" +
+    "Customers potentially impacted:\n" + supportLines + "\n\n" +
+    "If a customer asks, you can say: we have detected reduced mention volume from this source, data may be incomplete, and we are investigating.\n\n" +
+    "Do not say: what caused it, when it will be fixed, or that other customers are affected.\n\n" +
+    "Send any customer report to [owner placeholder]. Next update: [ETA placeholder].";
+
+  // Make each draft editable, with a PM-click send (simulated: nothing leaves this page).
+  function upgrade(id, destLabel, sendLabel, external) {
+    var div = document.getElementById(id);
+    var original = div.textContent;
+    var wrap = document.createElement("div");
+    var ta = document.createElement("textarea");
+    ta.className = "edit";
+    ta.value = original;
+    ta.rows = original.split("\n").length + 1;
+    var warn = document.createElement("div");
+    warn.className = "warn";
+    var bar = document.createElement("div");
+    bar.className = "bar";
+    var dest = document.createElement("span");
+    dest.className = "dest";
+    dest.textContent = "Destination: " + destLabel + " (prototype: simulated)";
+    var reset = document.createElement("button");
+    reset.textContent = "Reset to Juno draft";
+    var send = document.createElement("button");
+    send.className = "primary";
+    send.textContent = sendLabel;
+    bar.appendChild(dest); bar.appendChild(reset); bar.appendChild(send);
+    var confirmBox = document.createElement("div");
+    confirmBox.className = "confirm";
+    confirmBox.style.display = "none";
+    wrap.appendChild(ta); wrap.appendChild(warn); wrap.appendChild(bar); wrap.appendChild(confirmBox);
+    div.parentNode.replaceChild(wrap, div);
+    var card = wrap.closest(".card");
+    var stamp = card.querySelector(".stamp");
+
+    // External drafts must not name a customer or state ARR.
+    function check() {
+      var problems = [];
+      if (external) {
+        var low = ta.value.toLowerCase();
+        customers.forEach(function (c) { if (low.indexOf(c.name.toLowerCase()) !== -1) problems.push(c.name); });
+        if (/\$\s*\d|\barr\b/i.test(ta.value)) problems.push("ARR / dollar figure");
+      }
+      warn.textContent = problems.length
+        ? "Blocked: remove " + problems.join(", ") + " before sending to an external destination."
+        : "";
+      send.disabled = problems.length > 0;
+    }
+    ta.addEventListener("input", function () {
+      ta.rows = Math.max(ta.value.split("\n").length + 1, 4);
+      check();
+    });
+    reset.addEventListener("click", function () { ta.value = original; check(); });
+    send.addEventListener("click", function () {
+      confirmBox.style.display = "block";
+      confirmBox.innerHTML = "Send the text above, as you edited it, to <b>" + destLabel + "</b>? " +
+        "Prototype: nothing will actually be sent. ";
+      var yes = document.createElement("button");
+      yes.className = "primary"; yes.textContent = "Confirm send";
+      var no = document.createElement("button");
+      no.textContent = "Cancel";
+      confirmBox.appendChild(yes); confirmBox.appendChild(document.createTextNode(" ")); confirmBox.appendChild(no);
+      no.addEventListener("click", function () { confirmBox.style.display = "none"; });
+      yes.addEventListener("click", function () {
+        ta.readOnly = true; send.disabled = true; reset.disabled = true;
+        confirmBox.style.display = "none";
+        var t = new Date().toLocaleTimeString([], { hour: "2-digit", minute: "2-digit" });
+        stamp.textContent = "SENT BY THE PM (SIMULATED) at " + t + ". Nothing was actually sent.";
+        stamp.className = "stamp sent";
+      });
+    });
+    check();
+  }
+  upgrade("d-status", "status page (public)", "Publish to status page", true);
+  upgrade("d-slack", "product Slack channel", "Post to product Slack channel", false);
+  upgrade("d-support", "support team", "Send to support team", false);
+</script>
+</body>
+</html>
