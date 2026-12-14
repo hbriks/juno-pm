@@ -82,6 +82,17 @@
     <div class="draft" id="d-support"></div>
   </div>
 
+  <div class="card">
+    <h2>Open questions</h2>
+    <ol id="questions"></ol>
+  </div>
+
+  <div class="card">
+    <h2>Actions</h2>
+    <table id="actions"></table>
+    <p class="note">Owners and dates are shown as "no owner" or "no date" because nothing in the detector flag or CRM extract names them.</p>
+  </div>
+
   <footer>Juno drafts and assembles. A human decides, sends, and commits to customers.</footer>
 </div>
 
@@ -174,6 +185,31 @@
     "If a customer asks, you can say: we have detected reduced mention volume from this source, data may be incomplete, and we are investigating.\n\n" +
     "Do not say: what caused it, when it will be fixed, or that other customers are affected.\n\n" +
     "Send any customer report to [owner placeholder]. Next update: [ETA placeholder].";
+
+  // Open questions and actions (owners are role labels; actions have no owner or date in the source)
+  var tier1Names = names(byTier(tiers[0]));
+  var questions = [
+    ["Is the drop caused by the platform, or on our side?",
+     "Engineering owner for collection.",
+     "Whether the status page and support updates can name a cause. Today they state none."],
+    ["Are other sources affected, or only " + PLATFORM + "?",
+     "Collection or data engineer.",
+     "The customer list and the " + fmtK(totalArr) + " ARR total, which assume only " + PLATFORM + "."],
+    ["Are the tiers and ARR in the CRM extract current as of " + CRM_ASOF + "?",
+     "Account operations.",
+     "The ARR total and the order customers are contacted in."]
+  ];
+  document.getElementById("questions").innerHTML = questions.map(function (q) {
+    return "<li>" + q[0] + "<div class='note'>Owner: " + q[1] + " Answer would change: " + q[2] + "</div></li>";
+  }).join("");
+  var actions = [
+    "Assign an incident owner.",
+    "Review, edit, and send the three drafts above.",
+    "Decide whether to contact Tier " + tiers[0] + " customers directly (" + tier1Names + ")."
+  ];
+  document.getElementById("actions").innerHTML =
+    "<tr><th>Action</th><th>Owner</th><th>Deadline</th></tr>" +
+    actions.map(function (a) { return "<tr><td>" + a + "</td><td>no owner</td><td>no date</td></tr>"; }).join("");
 
   // Make each draft editable, with a PM-click send (simulated: nothing leaves this page).
   function upgrade(id, destLabel, sendLabel, external) {
