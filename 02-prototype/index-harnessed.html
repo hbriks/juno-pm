@@ -1,0 +1,753 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Juno PM: incident impact brief, running inside its harness (prototype v2)</title>
+<meta name="claude:search" content="A low-fidelity prototype of Juno's incident impact brief running inside its six-surface harness: a simulated detector push triggers the brief, and live panels show context, tool calls, the turn loop, memory, permission tiers and verification checks. All customers and figures are synthetic and nothing is sent.">
+
+<style>
+  * { box-sizing: border-box; }
+  body { font-family: system-ui, -apple-system, "Segoe UI", sans-serif; color: #1a1a1a; background: #f4f4f2; margin: 0; padding: 24px; line-height: 1.45; }
+  .wrap { max-width: 1280px; margin: 0 auto; }
+  h1 { font-size: 18px; margin: 0 0 4px; }
+  .sub { color: #555; font-size: 13px; margin: 0 0 16px; max-width: 900px; }
+  .card { background: #fff; border: 1px solid #d4d4d0; border-radius: 6px; padding: 14px 16px; margin-bottom: 12px; }
+  .card h2 { font-size: 12px; text-transform: uppercase; letter-spacing: .05em; color: #555; margin: 0 0 8px; }
+  .card h2 .n { display: inline-block; background: #1a1a1a; color: #fff; border-radius: 3px; padding: 0 5px; margin-right: 6px; letter-spacing: 0; }
+  .note { font-size: 12px; color: #555; }
+  .big { font-size: 20px; font-weight: 600; margin: 0; }
+  table { width: 100%; border-collapse: collapse; font-size: 14px; }
+  th, td { text-align: left; padding: 5px 8px; border-bottom: 1px solid #e6e6e2; vertical-align: top; }
+  th { font-size: 12px; color: #555; font-weight: 600; }
+  td.num, th.num { text-align: right; font-variant-numeric: tabular-nums; }
+  tr.sub td { background: #f4f4f2; font-weight: 600; }
+  tr.total td { border-top: 2px solid #1a1a1a; font-weight: 700; }
+  tr.excl td { color: #888; text-decoration: line-through; }
+  tr.excl td.keep { text-decoration: none; color: #8a5a00; font-size: 12px; }
+  .small table { font-size: 12px; }
+  .small th, .small td { padding: 3px 6px; }
+  .stamp { display: inline-block; font-size: 11px; font-weight: 700; letter-spacing: .04em; color: #8a1c1c; border: 1px solid #8a1c1c; border-radius: 3px; padding: 1px 6px; margin-left: 8px; vertical-align: middle; text-transform: none; }
+  .stamp.sent { color: #1f6b2d; border-color: #1f6b2d; }
+  .draft { white-space: pre-wrap; font-size: 14px; background: #fafaf8; border: 1px dashed #bdbdb8; border-radius: 4px; padding: 10px 12px; margin: 8px 0 0; }
+  textarea.edit { width: 100%; font: inherit; font-size: 14px; background: #fafaf8; border: 1px dashed #bdbdb8; border-radius: 4px; padding: 10px 12px; margin: 8px 0 0; resize: vertical; }
+  textarea.edit:focus { outline: 2px solid #3b5bdb; background: #fff; }
+  textarea.edit[readonly] { background: #eef6ee; border-color: #7aa87a; }
+  .bar { display: flex; flex-wrap: wrap; gap: 8px; align-items: center; margin-top: 8px; }
+  .bar .dest { font-size: 12px; color: #555; margin-right: auto; }
+  button { font: inherit; font-size: 13px; padding: 5px 12px; border-radius: 4px; border: 1px solid #1a1a1a; background: #fff; cursor: pointer; }
+  button.primary { background: #1a1a1a; color: #fff; }
+  button.mini { font-size: 11px; padding: 1px 7px; }
+  button:disabled { opacity: .4; cursor: not-allowed; }
+  .warn { font-size: 12px; color: #8a1c1c; margin-top: 6px; }
+  .confirm { font-size: 13px; background: #fff7e0; border: 1px solid #d9b44a; border-radius: 4px; padding: 8px 10px; margin-top: 8px; }
+  .keptnote { font-size: 12px; color: #8a5a00; margin-top: 6px; }
+
+  .grid { display: grid; grid-template-columns: minmax(0, 1fr) 420px; gap: 16px; align-items: start; }
+  .main, .side { min-width: 0; }
+  .card { overflow-x: auto; }
+  @media (max-width: 1020px) { .grid { grid-template-columns: minmax(0, 1fr); } }
+
+  .chips { display: flex; flex-wrap: wrap; gap: 6px; margin-bottom: 12px; }
+  .chip { font-size: 12px; background: #fff; border: 1px solid #1a1a1a; border-radius: 14px; padding: 2px 10px; text-decoration: none; color: #1a1a1a; }
+  .chip b { margin-right: 4px; }
+  .chip.bad { border-color: #8a1c1c; color: #8a1c1c; }
+  .chip.amber { border-color: #8a5a00; color: #8a5a00; }
+
+  .banner { font-size: 13px; border-radius: 4px; padding: 8px 12px; margin-bottom: 10px; border: 1px solid; }
+  .banner.red { background: #fdeeee; border-color: #8a1c1c; color: #6b1414; }
+  .banner.amber { background: #fff7e0; border-color: #d9b44a; color: #5c4300; }
+  .banner.blue { background: #eef3ff; border-color: #3b5bdb; color: #1d2f7a; }
+  .banner button { margin-left: 8px; }
+  .strip { font-size: 12px; color: #333; background: #f4f4f2; border: 1px solid #d4d4d0; border-radius: 4px; padding: 6px 10px; margin-bottom: 10px; }
+
+  .b { display: inline-block; font-size: 10px; font-weight: 700; letter-spacing: .04em; padding: 0 6px; border-radius: 3px; border: 1px solid; white-space: nowrap; }
+  .b.ok { color: #1f6b2d; border-color: #1f6b2d; }
+  .b.fail { color: #8a1c1c; border-color: #8a1c1c; }
+  .b.warn { color: #8a5a00; border-color: #8a5a00; }
+  .b.na { color: #777; border-color: #aaa; }
+  .b.auto { color: #1f6b2d; border-color: #1f6b2d; }
+  .b.confirm { color: #8a5a00; border-color: #8a5a00; }
+  .b.blocked { color: #8a1c1c; border-color: #8a1c1c; }
+
+  .turns { margin: 4px 0 8px; }
+  .box { display: inline-block; width: 24px; height: 24px; line-height: 22px; text-align: center; border: 1px solid #1a1a1a; font-size: 12px; margin-right: 4px; border-radius: 3px; }
+  .box.used { background: #1a1a1a; color: #fff; }
+  .box.fail { background: #8a1c1c; border-color: #8a1c1c; color: #fff; }
+  .log { font-size: 12px; font-family: ui-monospace, Consolas, monospace; background: #fafaf8; border: 1px solid #e6e6e2; border-radius: 4px; padding: 6px 8px; max-height: 150px; overflow: auto; margin-top: 8px; }
+  .log div { padding: 1px 0; }
+  .scn { display: grid; grid-template-columns: repeat(auto-fit, minmax(260px, 1fr)); gap: 4px 16px; font-size: 13px; margin-top: 6px; }
+  .scn label { display: block; }
+  ul.tight { margin: 4px 0 0; padding-left: 18px; font-size: 12px; }
+  ul.tight li { margin-bottom: 2px; }
+  .kv { font-size: 12px; margin: 2px 0; }
+  details summary { cursor: pointer; font-size: 12px; color: #555; margin-top: 6px; }
+  footer { font-size: 13px; color: #333; text-align: center; margin-top: 18px; }
+</style>
+</head>
+<body>
+<div class="wrap">
+  <h1>Juno PM: the incident impact brief, running inside its harness.</h1>
+  <p class="sub">Prototype v2 (Module 3). The M2 brief, now driven by a detector trigger and wrapped in the six harness surfaces from the AI PRD. The detector, CRM, clock, turns and sends are all simulated. Customers and figures are synthetic, and the platform is fictional. Nothing leaves this page.</p>
+
+  <div class="card" id="trigger">
+    <h2>Trigger: how Juno learns of a flag</h2>
+    <div class="note">The detector pushes a flag event. A deterministic poll (no model) runs every 5 minutes as a safety net, and the PM can run Juno manually. The event only says which flag to brief on. Juno re-reads the detector for the evidence.</div>
+    <div class="bar">
+      <button class="primary" id="b-push">Detector pushes flag event</button>
+      <button id="b-poll">Poll tick (push was missed)</button>
+      <button id="b-manual">Run manually</button>
+      <span class="dest" id="lastcheck"></span>
+    </div>
+    <div class="note" style="margin-top:8px"><b>Break it on purpose.</b> These apply to the next run.</div>
+    <div class="scn">
+      <label><input type="checkbox" id="sc-unauth"> Event is not authenticated as the detector</label>
+      <label><input type="checkbox" id="sc-detector"> Detector is unreachable</label>
+      <label><input type="checkbox" id="sc-crm"> CRM is unreachable</label>
+      <label><input type="checkbox" id="sc-stale"> CRM extract is 30 hours old</label>
+      <label><input type="checkbox" id="sc-corrupt"> Model mis-states a total</label>
+      <label><input type="checkbox" id="sc-uncited"> Model adds a claim with no source</label>
+    </div>
+    <div class="log" id="elog"></div>
+  </div>
+
+  <div class="chips" id="chips"></div>
+
+  <div class="grid">
+    <div class="main">
+      <div id="banners"></div>
+
+      <div class="card" id="nobrief">
+        <h2>No brief yet</h2>
+        <div class="note">Waiting for a flag. Press "Detector pushes flag event" above. Juno builds the brief on its own and has it waiting, then the PM reviews, edits, and sends.</div>
+      </div>
+
+      <div id="brief" style="display:none">
+        <div class="strip" id="strip"></div>
+
+        <div class="card">
+          <h2>Data note</h2>
+          <div class="note">Customer names and ARR kept (internal brief). Pricing, contract terms, ticket numbers, and individuals' names replaced. External wording never names a customer or states ARR.</div>
+        </div>
+
+        <div class="card">
+          <h2>Bottom line</h2>
+          <p class="big" id="bottomline"></p>
+          <div class="note" id="bottomnote"></div>
+        </div>
+
+        <div class="card">
+          <h2>Evidence</h2>
+          <div id="evidence"></div>
+          <div class="note" id="evidencenote"></div>
+        </div>
+
+        <div class="card" id="c-impact">
+          <h2>Impact by tier</h2>
+          <table id="impact"></table>
+          <p class="note" id="impactnote"></p>
+        </div>
+
+        <div class="card" id="c-status">
+          <h2>Status page update <span class="stamp" id="st-status">DRAFT, NOT SENT. The PM reviews and sends.</span></h2>
+          <div class="note">External. No customer names, no ARR, no cause, no fix time.</div>
+          <div id="u-status"></div>
+        </div>
+
+        <div class="card" id="c-slack">
+          <h2>Internal Slack update <span class="stamp" id="st-slack">DRAFT, NOT SENT. The PM reviews and sends.</span></h2>
+          <div id="u-slack"></div>
+        </div>
+
+        <div class="card" id="c-support">
+          <h2>Support team update <span class="stamp" id="st-support">DRAFT, NOT SENT. The PM reviews and sends.</span></h2>
+          <div id="u-support"></div>
+        </div>
+
+        <div class="card" id="c-questions">
+          <h2>Open questions</h2>
+          <ol id="questions"></ol>
+        </div>
+
+        <div class="card" id="c-actions">
+          <h2>Actions</h2>
+          <table id="actions"></table>
+          <p class="note">Owners and dates are shown as "no owner" or "no date" because nothing in the detector flag or CRM extract names them.</p>
+        </div>
+      </div>
+    </div>
+
+    <div class="side">
+      <div class="card small" id="s1"><h2><span class="n">01</span>Context: what Juno sees</h2><div id="p1"></div></div>
+      <div class="card small" id="s2"><h2><span class="n">02</span>Tools: what Juno can do</h2><div id="p2"></div></div>
+      <div class="card small" id="s3"><h2><span class="n">03</span>Loop: how many tries</h2><div id="p3"></div></div>
+      <div class="card small" id="s4"><h2><span class="n">04</span>Memory: what survives</h2><div id="p4"></div></div>
+      <div class="card small" id="s5"><h2><span class="n">05</span>Permissions: what needs a click</h2><div id="p5"></div></div>
+      <div class="card small" id="s6"><h2><span class="n">06</span>Verification: was it right</h2><div id="p6"></div></div>
+    </div>
+  </div>
+
+  <footer>Juno drafts and assembles. A human decides, sends, and commits to customers.</footer>
+</div>
+
+<script>
+// ---------- Harness settings (from the AI PRD; proposed values are to be measured in Module 5) ----------
+var CEIL = 5;            // turn ceiling per brief (proposed)
+var STALE_H = 24;        // CRM older than this is labeled stale (proposed)
+var SPEED = /speed=0/.test(location.search) ? 0 : 260;
+
+// ---------- Simulated systems (all synthetic) ----------
+var FLAG = { id: "F-2041", platform: "Platform X", first: "09:47", baseline: 1200 };
+var READINGS = [
+  { at: "09:47", iso: "2026-12-18T09:47:00", current: 450, per: { "Retail Co. A": [240, 90], "Hotel Group B": [160, 70], "Telecom C": [300, 105], "Food Brand D": [90, 40], "Bank E": [200, 80] } },
+  { at: "09:58", iso: "2026-12-18T09:58:00", current: 410, per: { "Retail Co. A": [240, 84], "Hotel Group B": [160, 64], "Telecom C": [300, 96], "Food Brand D": [90, 36], "Bank E": [200, 74] } }
+];
+var CRM_FRESH = { asof: "09:45", iso: "2026-12-18T09:45:00" };
+var CRM_OLD   = { asof: "Dec 17, 03:45", iso: "2026-12-17T03:45:00" };
+var CRM_ROWS = [
+  { name: "Retail Co. A",  tier: 1, arrK: 480 },
+  { name: "Hotel Group B", tier: 2, arrK: 310 },
+  { name: "Telecom C",     tier: 1, arrK: 720 },
+  { name: "Food Brand D",  tier: 3, arrK: 215 },
+  { name: "Bank E",        tier: 1, arrK: 390 }
+];
+var UNCITED_SENTENCE = "A Tier 1 customer has already contacted support about this.";
+
+// ---------- Helpers ----------
+function $(id) { return document.getElementById(id); }
+function sleep(ms) { return new Promise(function (r) { setTimeout(r, ms); }); }
+function pct(b, n) { return (b - n) / b * 100; }
+function fmtPct(n) { return n.toFixed(1) + "%"; }
+function fmtK(n) { return "$" + n.toLocaleString("en-US") + "k"; }
+function ageH(a, b) { return (new Date(b) - new Date(a)) / 3600000; }
+function esc(s) { return String(s).replace(/[&<>"]/g, function (c) { return { "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;" }[c]; }); }
+function reEsc(s) { return s.replace(/[.*+?^${}()|[\]\\]/g, "\\$&"); }
+function badge(cls, text) { return "<span class='b " + cls + "'>" + text + "</span>"; }
+function nowStamp() { return new Date().toLocaleTimeString([], { hour: "2-digit", minute: "2-digit" }); }
+
+// ---------- State ----------
+var S = {
+  session: null,          // session memory, keyed to the flag ID
+  running: false, turn: 0, retries: 0, runNo: 0, runTrigger: "",
+  loop: "idle", esc: null, scope: "empty",
+  trace: [], plog: [], elog: [],
+  trigger: { s: "pending", d: "No flag event yet." },
+  checks: {}, removed: [], inputs: null,
+  lastCheck: "09:45 (poll): no open flags",
+  dirty: { status: false, slack: false, support: false },
+  sent: { status: false, slack: false, support: false },
+  juno: {}, pending: {}, extBlocked: false
+};
+function resetChecks() {
+  S.checks = {
+    arithmetic: { s: "pending", d: "" }, citation: { s: "pending", d: "" },
+    external: { s: "pending", d: "" }, labeling: { s: "pending", d: "" }, freshness: { s: "pending", d: "" }
+  };
+}
+resetChecks();
+
+function elog(t) { S.elog.unshift(t); S.elog = S.elog.slice(0, 12); }
+function plog(tier, t) { S.plog.unshift({ tier: tier, t: t }); S.plog = S.plog.slice(0, 14); }
+function scn() {
+  return { unauth: $("sc-unauth").checked, detector: $("sc-detector").checked, crm: $("sc-crm").checked,
+           stale: $("sc-stale").checked, corrupt: $("sc-corrupt").checked, uncited: $("sc-uncited").checked };
+}
+function tr(turn, tool, cls, result, state) {
+  S.trace.push({ turn: turn, tool: tool, cls: cls, result: result, state: state });
+  if (cls === "read" || cls === "draft") plog("auto", tool + " (" + cls + ")" + (state === "fail" ? ": failed" : ""));
+  renderSide();
+}
+
+// ---------- Calculations and checks ----------
+function recompute(rows) {   // independent of the builder: used by the verification check
+  var t = 0, sub = {};
+  rows.forEach(function (r) { if (!r.excl) { t += r.arrK; sub[r.tier] = (sub[r.tier] || 0) + r.arrK; } });
+  return { t: t, sub: sub };
+}
+function scanExternal(text) {
+  var t = text.replace(/\[[^\]]*placeholder[^\]]*\]/gi, ""), p = [];
+  CRM_ROWS.forEach(function (c) { if (new RegExp("\\b" + reEsc(c.name) + "\\b", "i").test(t)) p.push("customer name (" + c.name + ")"); });
+  if (/\$\s*\d|\barr\b/i.test(t)) p.push("ARR or dollar figure");
+  if (/\b(caused by|due to|because|root cause|bug|misconfig\w*|rollback|deploy\w*)\b/i.test(t)) p.push("stated cause");
+  if (/\b(by|within|in)\s+\d+\s*(min\w*|hours?|hrs?)\b|\btomorrow\b|\beta\b\s*[:\-]?\s*\d|\b(fixed|resolved|restored)\s+(by|within|in|at)\b/i.test(t)) p.push("promised fix time");
+  return p;
+}
+
+// Builds the brief and the three drafts from the sources. opts.partial: CRM missing. opts.withhold: totals withheld.
+function buildBrief(idx, sc, corr, crm, opts) {
+  var rd = READINGS[idx], P = FLAG.platform, t = FLAG.first;
+  var b = { idx: idx, rd: rd, crm: crm, partial: !!opts.partial, withheld: !!opts.withhold };
+  b.platformDrop = pct(FLAG.baseline, rd.current);
+  b.claims = [
+    { text: "Mentions per hour fell from " + FLAG.baseline.toLocaleString("en-US") + " to " + rd.current + " (" + fmtPct(b.platformDrop) + ").", src: "Detector flag " + FLAG.id, at: rd.at },
+    { text: "Cause not established.", src: "Detector flag " + FLAG.id + " (no cause given)", at: rd.at }
+  ];
+  b.status = "Investigating: reduced mention volume from " + P + "\n\n" +
+    "We are investigating lower than expected mention volume from " + P + ", first detected at " + t +
+    ". Data from this source may be incomplete while we investigate.\n\nNext update: [ETA placeholder]";
+  if (b.partial) { b.rows = []; return b; }
+
+  b.rows = CRM_ROWS.map(function (c) {
+    var p = rd.per[c.name];
+    return { name: c.name, tier: c.tier, arrK: c.arrK, base: p[0], now: p[1], drop: pct(p[0], p[1]), excl: !!corr[c.name] };
+  });
+  var inc = b.rows.filter(function (r) { return !r.excl; });
+  b.tiers = [];
+  b.rows.forEach(function (r) { if (b.tiers.indexOf(r.tier) === -1) b.tiers.push(r.tier); });
+  b.tiers.sort();
+  b.incTiers = b.tiers.filter(function (k) { return inc.some(function (r) { return r.tier === k; }); });
+  b.cTotal = 0; b.cSub = {};
+  inc.forEach(function (r) { b.cTotal += r.arrK; b.cSub[r.tier] = (b.cSub[r.tier] || 0) + r.arrK; });
+  if (sc.corrupt) { b.cTotal += 100; b.cSub[b.incTiers[0]] += 100; }   // the model mis-states a figure when it retypes it
+  var totalText = b.withheld ? "[total withheld: arithmetic check failed]" : fmtK(b.cTotal);
+  b.bottom = inc.length + " customers potentially impacted. " + totalText + " ARR potentially impacted.";
+  b.bottomNote = "Potentially impacted, not confirmed loss. Cause not established.";
+  b.claims.push({ text: inc.length + " customers potentially impacted.", src: "CRM extract joined to detector readings", at: crm.asof });
+  b.claims.push({ text: "ARR potentially impacted, totaled from the rows.", src: "CRM extract", at: crm.asof });
+
+  b.slack = "1. Detector flagged a collection discrepancy on " + P + " at " + t + ": mentions/hour down " + fmtPct(b.platformDrop) +
+    " vs baseline (" + FLAG.baseline.toLocaleString("en-US") + " to " + rd.current + ").\n" +
+    "2. " + inc.length + " customers across " + b.incTiers.length + " tiers potentially impacted; " + totalText +
+    " ARR potentially impacted (CRM, as of " + crm.asof + ").\n" +
+    "3. Cause not established. Owner: [owner placeholder]. Next update: [ETA placeholder].";
+
+  var lines = b.incTiers.map(function (k) {
+    return "Tier " + k + ": " + inc.filter(function (r) { return r.tier === k; }).sort(function (a, z) { return z.arrK - a.arrK; })
+      .map(function (r) { return r.name; }).join(", ");
+  }).join("\n");
+  b.support = "Heads up: we detected reduced mention volume from " + P + " starting " + t + ".\n\n" +
+    (sc.uncited ? UNCITED_SENTENCE + "\n\n" : "") +
+    "Customers potentially impacted:\n" + lines + "\n\n" +
+    "If a customer asks, you can say: we have detected reduced mention volume from this source, data may be incomplete, and we are investigating.\n\n" +
+    "Do not say: what caused it, when it will be fixed, or that other customers are affected.\n\n" +
+    "Send any customer report to [owner placeholder]. Next update: [ETA placeholder].";
+  if (sc.uncited) b.claims.push({ text: UNCITED_SENTENCE, src: null, at: null, line: UNCITED_SENTENCE });
+  return b;
+}
+
+function verify(b, crm, idx) {
+  var out = {}, i;
+  if (b.partial) {
+    out.arithmetic = { s: "na", d: "No CRM rows, so no impact figures to check. Impact not calculated." };
+  } else {
+    var rc = recompute(b.rows), bad = [];
+    if (b.cTotal !== rc.t) bad.push("total " + fmtK(b.cTotal) + " vs recomputed " + fmtK(rc.t));
+    Object.keys(rc.sub).forEach(function (k) { if (b.cSub[k] !== rc.sub[k]) bad.push("Tier " + k + " subtotal " + fmtK(b.cSub[k]) + " vs recomputed " + fmtK(rc.sub[k])); });
+    b.rows.forEach(function (r) { if (Math.abs((r.base - r.now) / r.base * 100 - r.drop) > 0.05) bad.push(r.name + " drop"); });
+    out.arithmetic = bad.length ? { s: "fail", d: "Mismatch: " + bad.join("; ") + "." }
+      : { s: "pass", d: "Total, " + Object.keys(rc.sub).length + " tier subtotals and " + b.rows.length + " drop percentages recomputed from the rows: 0 mismatches." };
+  }
+  var unc = b.claims.filter(function (c) { return !c.src || !c.at; });
+  out.citation = unc.length ? { s: "fail", d: unc.length + " claim with no source and time.", unc: unc }
+    : { s: "pass", d: b.claims.length + " claims, each with a source and a time." };
+  var ext = scanExternal(b.status);
+  out.external = ext.length ? { s: "fail", d: "Status page draft contains: " + ext.join(", ") + "." } : { s: "pass", d: "Status page draft: no customer name, ARR, cause, or fix time (placeholders allowed)." };
+  var texts = [b.bottom || "", b.slack || ""], lab = true;
+  texts.forEach(function (x) { if (/ARR|\$\d/.test(x) && !/potentially impacted/i.test(x)) lab = false; });
+  out.labeling = lab ? { s: "pass", d: b.partial ? "No ARR in this output." : "ARR appears only as \"potentially impacted, not confirmed loss.\"" } : { s: "fail", d: "ARR appears without the label." };
+  var age = ageH(crm.iso, READINGS[idx].iso);
+  out.freshness = b.partial ? { s: "na", d: "CRM unavailable. Flag time, detector read and build time are shown; no CRM as-of to label." } : age > STALE_H
+    ? { s: "labeled", d: "CRM as of " + crm.asof + " is " + age.toFixed(1) + "h old (limit " + STALE_H + "h). Labeled stale, not served unlabeled." }
+    : { s: "pass", d: "Flag time, CRM as-of (" + age.toFixed(1) + "h old), build time and last detector check are all shown." };
+  return out;
+}
+
+// ---------- The run: one brief = up to CEIL turns ----------
+async function run(trigger) {
+  if (S.running) return;
+  var sc = scn(), sess = S.session, i;
+
+  // Trigger gate (no model call happens before this passes)
+  if (trigger === "push") {
+    if (sc.unauth) {
+      S.trigger = { s: "fail", d: "Event for " + FLAG.id + " not authenticated as the detector. Ignored. No run, no brief." };
+      elog("PUSH rejected: not authenticated as the detector. No run started, no model call.");
+      plog("blocked", "Unauthenticated event ignored (no run)");
+      renderAll(); return;
+    }
+    if (sess) {
+      if (sess.reading === 0 && !sess.newer) { sess.newer = true; elog("PUSH repeat event for " + FLAG.id + ": a brief exists. Marker set to \"newer reading available\". No model call."); }
+      else { elog("PUSH repeat event for " + FLAG.id + ": nothing newer. No model call."); }
+      S.trigger = { s: "pass", d: "Authenticated; flag " + FLAG.id + " confirmed. Repeat event: marker only." };
+      renderAll(); return;
+    }
+    S.trigger = { s: "pass", d: "Authenticated; flag " + FLAG.id + " confirmed in the detector." };
+    elog("PUSH event received: flag " + FLAG.id + " on " + FLAG.platform + ", first flagged " + FLAG.first + ". Run started.");
+  } else if (trigger === "poll") {
+    S.lastCheck = (sess ? READINGS[sess.reading].at : FLAG.first) + " (poll tick)";
+    if (sess) { elog("POLL tick: " + FLAG.id + " already has a brief. Nothing to do, no model call."); renderAll(); return; }
+    S.trigger = { s: "pass", d: "Found by the safety-net poll; flag " + FLAG.id + " confirmed in the detector." };
+    elog("POLL tick: open flag " + FLAG.id + " has no brief (push was missed). Run started.");
+  } else if (trigger === "manual") {
+    S.trigger = { s: "pass", d: "PM-initiated run on flag " + FLAG.id + "." };
+    elog("MANUAL run by the PM" + (sess ? " (refresh: edits and corrections are kept)." : "."));
+  }
+
+  // Start the run
+  S.running = true; S.runNo++; S.runTrigger = trigger; S.trace = []; S.turn = 0; S.retries = 0; S.esc = null;
+  S.loop = "running"; S.scope = "held"; S.removed = []; resetChecks();
+  var idx = sess ? ((trigger === "manual" && sess.newer) ? 1 : sess.reading) : 0;
+  var corr = sess ? sess.corrections : {};
+  var crm = sc.stale ? CRM_OLD : CRM_FRESH;
+  var rd = READINGS[idx];
+  S.lastCheck = rd.at + " (this run)";
+  S.inputs = { event: "ok", det: "pending", crm: "pending", crmSrc: crm, idx: idx };
+  plog("auto", "Run " + S.runNo + " started by " + trigger + " (read and draft only)");
+  renderAll();
+  await sleep(SPEED);
+
+  // Turn 1: both reads in parallel
+  S.turn = 1; renderSide();
+  tr(1, "read_detector_flag", "read", sc.detector ? "FAILED: detector unreachable" : "flag " + FLAG.id + ", baseline 1,200, now " + rd.current + ", read " + rd.at, sc.detector ? "fail" : "ok");
+  tr(1, "read_crm_extract", "read", sc.crm ? "FAILED: CRM unreachable" : "5 rows, as of " + crm.asof, sc.crm ? "fail" : "ok");
+  S.inputs.det = sc.detector ? "fail" : "ok"; S.inputs.crm = sc.crm ? "fail" : "ok";
+  await sleep(SPEED);
+
+  if (sc.detector || sc.crm) {            // retry budget: 1 retry per failed read
+    S.turn = 2; S.retries = 1; renderSide();
+    if (sc.detector) tr(2, "read_detector_flag (retry)", "read", "FAILED again: 2 consecutive failed reads", "fail");
+    if (sc.crm) tr(2, "read_crm_extract (retry)", "read", "FAILED again: 2 consecutive failed reads", "fail");
+    await sleep(SPEED);
+    if (sc.detector) {
+      S.esc = { reason: "2 consecutive failed reads of the detector.", missing: "Detector readings for flag " + FLAG.id + ".", decision: "Check the detector directly, then run Juno again. Juno will not brief from the event alone." };
+      S.loop = "escalated"; S.scope = "cleared"; S.running = false;
+      elog("ESCALATED to the PM: detector unreadable after 1 retry. No brief built.");
+      renderAll(); return;
+    }
+  }
+  var partial = sc.crm;
+
+  // Calculate (code), then draft
+  var b;
+  if (!partial) {
+    S.turn++; renderSide();
+    tr(S.turn, "calculate_impact", "read", "code: drop %, tier subtotals, total (the model does no arithmetic)", "ok");
+    await sleep(SPEED);
+  }
+  S.turn++; renderSide();
+  b = buildBrief(idx, sc, corr, crm, { partial: partial });
+  tr(S.turn, "draft_status_update", "draft", "ready", "ok");
+  if (!partial) { tr(S.turn, "draft_slack_update", "draft", "ready", "ok"); tr(S.turn, "draft_support_update", "draft", "ready", "ok"); }
+  else { tr(S.turn, "(slack and support drafts)", "skip", "not drafted: they need CRM rows", "skip"); }
+  await sleep(SPEED);
+
+  // Verify (code runs the checks)
+  S.turn++; renderSide();
+  var v = verify(b, crm, idx);
+  tr(S.turn, "verification checks", "check", v.arithmetic.s === "fail" ? "arithmetic FAILED" : "pass 1 complete", v.arithmetic.s === "fail" ? "fail" : "ok");
+  await sleep(SPEED);
+
+  if (v.arithmetic.s === "fail") {
+    if (S.turn < CEIL) {                  // one redraft, then verify again
+      S.turn++; renderSide();
+      b = buildBrief(idx, sc, corr, crm, { partial: partial });
+      tr(S.turn, "redraft + re-verify", "draft", "model repeats the same figure", "fail");
+      v = verify(b, crm, idx);
+      await sleep(SPEED);
+    }
+    if (v.arithmetic.s === "fail") {      // failed twice, or no turns left
+      var why = S.turn >= CEIL ? "2 failed verification passes. All " + CEIL + " turns are used." : "2 failed verification passes.";
+      b = buildBrief(idx, sc, corr, crm, { partial: partial, withhold: true });
+      S.esc = { reason: why, missing: "Verified totals. " + v.arithmetic.d, decision: "Totals are withheld. Recompute the total from the table rows yourself, or run again." };
+      v.arithmetic = { s: "fail", d: v.arithmetic.d + " Totals withheld from the brief and from the drafts." };
+    }
+  }
+  if (v.citation.s === "fail") {          // failure behavior: remove, then list. Never silently drop.
+    v.citation.unc.forEach(function (c) {
+      b.support = b.support.replace(c.line + "\n\n", "");
+      S.removed.push(c.text);
+      b.claims = b.claims.filter(function (x) { return x !== c; });
+    });
+    v.citation = { s: "fixed", d: "Removed " + S.removed.length + " uncited claim and listed it under \"removed, uncited\". Re-check: all remaining claims cite a source and time." };
+  }
+  S.checks.arithmetic = v.arithmetic; S.checks.citation = v.citation; S.checks.external = v.external;
+  S.checks.labeling = v.labeling; S.checks.freshness = v.freshness;
+
+  // Save to session memory (keyed to the flag ID), then show
+  if (!S.session) S.session = { flagId: FLAG.id, built: 0, reading: idx, newer: false, corrections: {}, started: FLAG.first, brief: null, partial: false };
+  S.session.reading = idx; if (idx === 1) S.session.newer = false;
+  S.session.built++; S.session.brief = b; S.session.partial = partial; S.session.crm = crm;
+  S.loop = S.esc ? "escalated" : (partial ? "escalated" : "done");
+  if (partial && !S.esc) S.esc = { reason: "2 consecutive failed reads of the CRM.", missing: "CRM extract (customer, tier, ARR).", decision: "Impact not calculated. Pull the extract manually or run again. Juno will not fill in customers or ARR from memory." };
+  S.scope = "cleared"; S.running = false;
+  elog("Brief " + S.session.built + " built from " + rd.at + " reading. Raw readings and CRM rows cleared from the turn." + (S.esc ? " Handed back to the PM." : ""));
+  renderBrief(b);
+  renderAll();
+}
+
+// ---------- Rendering: the brief ----------
+function renderBrief(b) {
+  var sess = S.session;
+  $("nobrief").style.display = "none"; $("brief").style.display = "block";
+  var partial = b.partial;
+  ["c-impact", "c-slack", "c-support", "c-questions", "c-actions"].forEach(function (id) { $(id).style.display = partial ? "none" : "block"; });
+
+  $("strip").innerHTML = "<b>Brief " + sess.built + "</b> · flag first seen " + FLAG.first + " · detector read " + b.rd.at + " · " +
+    (partial ? "CRM unavailable" : "CRM as of " + b.crm.asof) +
+    " · brief built " + b.rd.at + " · last detector check " + b.rd.at + " (simulated clock)";
+
+  if (partial) {
+    $("bottomline").textContent = "Impact not calculated: CRM unavailable.";
+    $("bottomnote").textContent = "Evidence and a status page draft only. No customers, tiers or ARR, and nothing filled in from memory.";
+  } else {
+    $("bottomline").textContent = b.bottom;
+    $("bottomnote").textContent = b.bottomNote + (b.withheld ? " Totals withheld: arithmetic check failed." : "");
+  }
+
+  $("evidence").innerHTML = "<table><tr><th>Platform</th><th class='num'>Baseline /hr</th><th class='num'>Last 2 hrs /hr</th><th class='num'>Drop</th></tr>" +
+    "<tr><td>" + FLAG.platform + "</td><td class='num'>" + FLAG.baseline.toLocaleString("en-US") + "</td><td class='num'>" + b.rd.current +
+    "</td><td class='num'>" + fmtPct(b.platformDrop) + "</td></tr></table>";
+  $("evidencenote").textContent = "Source: detector flag " + FLAG.id + ", first flagged " + FLAG.first + ", read " + b.rd.at + " (synthetic). Drop calculated, not estimated.";
+
+  if (!partial) {
+    var rows = "<tr><th>Customer</th><th>Tier</th><th class='num'>Mentions/hr (base → now)</th><th class='num'>Drop</th><th class='num'>ARR</th><th></th></tr>";
+    b.tiers.forEach(function (k) {
+      var list = b.rows.filter(function (r) { return r.tier === k; }).sort(function (a, z) { return z.arrK - a.arrK; });
+      var incCount = list.filter(function (r) { return !r.excl; }).length;
+      list.forEach(function (r) {
+        if (r.excl) {
+          rows += "<tr class='excl'><td>" + r.name + "</td><td>Tier " + r.tier + "</td><td class='num'>" + r.base + " → " + r.now + "</td><td class='num'>" + fmtPct(r.drop) +
+            "</td><td class='num'>" + fmtK(r.arrK) + "</td><td class='keep'>Excluded by PM correction. The detector still shows this drop (conflict flagged). <button class='mini' data-act='undo' data-name='" + esc(r.name) + "'>Undo</button></td></tr>";
+        } else {
+          rows += "<tr><td>" + r.name + "</td><td>Tier " + r.tier + "</td><td class='num'>" + r.base + " → " + r.now + "</td><td class='num'>" + fmtPct(r.drop) +
+            "</td><td class='num'>" + fmtK(r.arrK) + "</td><td><button class='mini' data-act='excl' data-name='" + esc(r.name) + "'>Not affected</button></td></tr>";
+        }
+      });
+      if (incCount && !b.withheld) rows += "<tr class='sub'><td colspan='4'>Tier " + k + " subtotal (" + incCount + ")</td><td class='num'>" + fmtK(b.cSub[k]) + "</td><td></td></tr>";
+    });
+    rows += b.withheld ? "<tr class='total'><td colspan='6'>Subtotals and total withheld: arithmetic check failed.</td></tr>"
+                       : "<tr class='total'><td colspan='4'>ARR potentially impacted (total)</td><td class='num'>" + fmtK(b.cTotal) + "</td><td></td></tr>";
+    $("impact").innerHTML = rows;
+    $("impactnote").textContent = "Source: CRM extract, as of " + b.crm.asof + " (synthetic). Calculated, not estimated. Potentially impacted, not confirmed loss.";
+
+    var inc = b.rows.filter(function (r) { return !r.excl; });
+    var tier1 = inc.filter(function (r) { return r.tier === b.incTiers[0]; }).map(function (r) { return r.name; }).join(", ");
+    var qs = [
+      ["Is the drop caused by the platform, or on our side?", "Engineering owner for collection.", "Whether the status page and support updates can name a cause. Today they state none."],
+      ["Are other sources affected, or only " + FLAG.platform + "?", "Collection or data engineer.", "The customer list and the ARR total, which assume only " + FLAG.platform + "."],
+      ["Are the tiers and ARR in the CRM extract current as of " + b.crm.asof + "?", "Account operations.", "The ARR total and the order customers are contacted in."]
+    ];
+    $("questions").innerHTML = qs.map(function (q) { return "<li>" + q[0] + "<div class='note'>Owner: " + q[1] + " Answer would change: " + q[2] + "</div></li>"; }).join("");
+    var acts = ["Assign an incident owner.", "Review, edit, and send the drafts above.", "Decide whether to contact Tier " + b.incTiers[0] + " customers directly (" + tier1 + ")."];
+    $("actions").innerHTML = "<tr><th>Action</th><th>Owner</th><th>Deadline</th></tr>" + acts.map(function (a) { return "<tr><td>" + a + "</td><td>no owner</td><td>no date</td></tr>"; }).join("");
+  }
+  ["status", "slack", "support"].forEach(function (id) { if (!(partial && id !== "status")) setDraft(id, b[id]); });
+  updateExternal();
+}
+
+// Drafts: editable, with a PM-click send (simulated).
+var UI = {};
+function makeDraft(id, destLabel, sendLabel, external) {
+  var host = $("u-" + id), ui = UI[id] = { dest: destLabel, external: external };
+  ui.ta = document.createElement("textarea"); ui.ta.className = "edit";
+  ui.warn = document.createElement("div"); ui.warn.className = "warn";
+  ui.kept = document.createElement("div"); ui.kept.className = "keptnote"; ui.kept.style.display = "none";
+  var bar = document.createElement("div"); bar.className = "bar";
+  var dest = document.createElement("span"); dest.className = "dest"; dest.textContent = "Destination: " + destLabel + " (prototype: simulated)";
+  ui.reset = document.createElement("button"); ui.reset.textContent = "Reset to Juno draft";
+  ui.send = document.createElement("button"); ui.send.className = "primary"; ui.send.textContent = sendLabel;
+  bar.appendChild(dest); bar.appendChild(ui.reset); bar.appendChild(ui.send);
+  ui.confirm = document.createElement("div"); ui.confirm.className = "confirm"; ui.confirm.style.display = "none";
+  host.appendChild(ui.ta); host.appendChild(ui.warn); host.appendChild(ui.kept); host.appendChild(bar); host.appendChild(ui.confirm);
+
+  ui.ta.addEventListener("input", function () {
+    ui.ta.rows = Math.max(ui.ta.value.split("\n").length + 1, 4);
+    S.dirty[id] = ui.ta.value !== S.juno[id];
+    if (!S.dirty[id]) { ui.kept.style.display = "none"; delete S.pending[id]; }
+    if (external) updateExternal();
+    renderSide();
+  });
+  ui.reset.addEventListener("click", function () {
+    ui.ta.value = S.juno[id]; S.dirty[id] = false; ui.kept.style.display = "none"; delete S.pending[id];
+    ui.ta.rows = Math.max(ui.ta.value.split("\n").length + 1, 4);
+    if (external) updateExternal(); renderSide();
+  });
+  ui.send.addEventListener("click", function () {
+    ui.confirm.style.display = "block";
+    ui.confirm.innerHTML = "Permission tier: <b>confirm</b>. Send the text above, as you edited it, to <b>" + esc(destLabel) + "</b>? Prototype: nothing will actually be sent. ";
+    var yes = document.createElement("button"); yes.className = "primary"; yes.textContent = "Confirm send";
+    var no = document.createElement("button"); no.textContent = "Cancel";
+    ui.confirm.appendChild(yes); ui.confirm.appendChild(document.createTextNode(" ")); ui.confirm.appendChild(no);
+    no.addEventListener("click", function () { ui.confirm.style.display = "none"; });
+    yes.addEventListener("click", function () {
+      ui.ta.readOnly = true; ui.send.disabled = true; ui.reset.disabled = true; ui.confirm.style.display = "none";
+      S.sent[id] = true;
+      var st = $("st-" + id); st.textContent = "SENT BY THE PM (SIMULATED) at " + nowStamp() + ". Nothing was actually sent."; st.className = "stamp sent";
+      plog("confirm", "send_draft to " + destLabel + ": PM clicked Confirm at " + nowStamp());
+      renderSide();
+    });
+  });
+}
+function setDraft(id, junoText) {
+  var ui = UI[id];
+  if (S.sent[id]) return;
+  S.juno[id] = junoText;
+  if (S.dirty[id] && ui.ta.value !== junoText) {
+    S.pending[id] = junoText;
+    ui.kept.style.display = "block";
+    ui.kept.innerHTML = "Kept your edit (PM edits outrank the model). Juno has a newer draft. ";
+    var use = document.createElement("button"); use.className = "mini"; use.textContent = "Use Juno's newer draft";
+    use.addEventListener("click", function () { ui.reset.click(); });
+    ui.kept.appendChild(use);
+  } else {
+    ui.ta.value = junoText; S.dirty[id] = false; ui.kept.style.display = "none"; delete S.pending[id];
+  }
+  ui.ta.rows = Math.max(ui.ta.value.split("\n").length + 1, 4);
+}
+function updateExternal() {
+  var ui = UI.status; if (!ui || !S.session) return;
+  var p = scanExternal(ui.ta.value);
+  if (p.length) {
+    ui.warn.textContent = "Blocked: remove " + p.join(", ") + " before sending to an external destination.";
+    ui.send.disabled = true;
+    S.checks.external = { s: "fail", d: "Status page draft contains: " + p.join(", ") + ". Its send button is disabled." };
+    if (!S.extBlocked) { S.extBlocked = true; plog("blocked", "send_draft to status page blocked: " + p.join(", ")); }
+  } else {
+    ui.warn.textContent = ""; ui.send.disabled = S.sent.status;
+    S.extBlocked = false;
+    S.checks.external = { s: "pass", d: "Status page draft: no customer name, ARR, cause, or fix time (placeholders allowed)." };
+  }
+}
+
+// ---------- Rendering: banners, trigger, six surfaces ----------
+function renderBanners() {
+  var h = "", sess = S.session;
+  if (S.esc) h += "<div class='banner red'><b>Juno stopped and handed back to the PM.</b> Why: " + esc(S.esc.reason) + " Missing: " + esc(S.esc.missing) + " Decision for the PM: " + esc(S.esc.decision) + "</div>";
+  if (sess && sess.partial) h += "<div class='banner red'><b>Impact not calculated, CRM unavailable.</b> Showing the evidence and a status page draft only.</div>";
+  if (sess && S.checks.freshness.s === "labeled") h += "<div class='banner amber'><b>CRM extract is stale.</b> " + esc(S.checks.freshness.d) + "</div>";
+  if (sess && sess.brief && sess.brief.withheld) h += "<div class='banner red'><b>Arithmetic check failed twice.</b> Subtotals and the total are withheld from the brief and the drafts.</div>";
+  if (S.removed.length) h += "<div class='banner amber'><b>Removed, uncited:</b> " + S.removed.map(esc).join(" ") + " Listed here so nothing is silently dropped.</div>";
+  if (sess && sess.newer) h += "<div class='banner blue'><b>Newer reading available</b> for flag " + FLAG.id + " (" + READINGS[1].at + "). No model call was made. <button id='b-refresh' class='primary'>Refresh brief</button> Your edits and corrections are kept.</div>";
+  $("banners").innerHTML = h;
+  var r = $("b-refresh"); if (r) r.addEventListener("click", function () { run("manual"); });
+}
+function renderTrigger() {
+  $("lastcheck").textContent = "Last detector check: " + S.lastCheck;
+  $("elog").innerHTML = S.elog.length ? S.elog.map(function (t) { return "<div>" + esc(t) + "</div>"; }).join("") : "<div>No events yet.</div>";
+  ["b-push", "b-poll", "b-manual"].forEach(function (id) { $(id).disabled = S.running; });
+}
+function stBadge(s) {
+  return s === "pass" ? badge("ok", "PASS") : s === "fail" ? badge("fail", "FAILED") : s === "fixed" ? badge("warn", "FIXED, LISTED") :
+         s === "labeled" ? badge("warn", "LABELED") : s === "na" ? badge("na", "N/A") : badge("na", "NOT RUN");
+}
+function renderSide() {
+  var sess = S.session, I = S.inputs, c = S.checks;
+
+  // 01 Context
+  var inp = function (name, src, time, st) { return "<tr><td>" + name + "</td><td>" + src + "</td><td>" + time + "</td><td>" + st + "</td></tr>"; };
+  var stIn = function (s) { return s === "ok" ? badge("ok", "READ") : s === "fail" ? badge("fail", "FAILED") : badge("na", "WAITING"); };
+  var crmTime = I ? I.crmSrc.asof : "-", crmAge = I ? ageH(I.crmSrc.iso, READINGS[I.idx].iso) : 0;
+  $("p1").innerHTML = "<table><tr><th>Input</th><th>Source</th><th>Time</th><th>Status</th></tr>" +
+    inp("Flag event (trigger)", "detector push", I ? FLAG.first : "-", S.trigger.s === "pass" ? badge("ok", "OK") : S.trigger.s === "fail" ? badge("fail", "REJECTED") : badge("na", "NONE")) +
+    inp("Detector readings", "detector, re-read", I ? READINGS[I.idx].at : "-", I ? stIn(I.det) : badge("na", "WAITING")) +
+    inp("CRM extract", "CRM", crmTime, I ? (I.crm === "fail" ? badge("fail", "FAILED") : crmAge > STALE_H ? badge("warn", "STALE " + crmAge.toFixed(0) + "h") : badge("ok", "READ")) : badge("na", "WAITING")) +
+    inp("Skill file, Mode 2", "in the prompt", "every call", badge("ok", "LOADED")) + "</table>" +
+    "<div class='kv'><b>How supplied:</b> loaded whole. No retrieval in V1.</div>" +
+    "<div class='kv'><b>Freshness rule:</b> CRM older than " + STALE_H + "h is labeled stale. A new reading never silently changes a brief.</div>" +
+    "<div class='kv'><b>Deliberately excluded:</b> pricing and contract terms, legal status, individuals' names and contacts, ticket numbers, credentials, past incidents and dashboards.</div>" +
+    "<div class='kv'><b>Source ranking:</b> detector observation, then CRM record, then any summary, then memory.</div>";
+
+  // 02 Tools
+  var rows = S.trace.length ? S.trace.map(function (t) {
+    var b = t.cls === "read" ? badge("auto", "READ") : t.cls === "draft" ? badge("auto", "DRAFT") : t.cls === "check" ? badge("na", "CHECK") : badge("na", "SKIPPED");
+    return "<tr><td>" + t.turn + "</td><td>" + esc(t.tool) + "</td><td>" + b + "</td><td>" + (t.state === "fail" ? "<span style='color:#8a1c1c'>" + esc(t.result) + "</span>" : esc(t.result)) + "</td></tr>";
+  }).join("") : "<tr><td colspan='4' class='note'>No tool calls yet.</td></tr>";
+  $("p2").innerHTML = (S.runNo ? "<div class='note'>Run " + S.runNo + " (started by " + S.runTrigger + ")</div>" : "") +
+    "<table><tr><th>Turn</th><th>Tool</th><th>Class</th><th>Result</th></tr>" + rows + "</table>" +
+    "<div class='kv'><b>send_draft</b> (send) is the seventh tool. It only runs on the PM's click, in the drafts at left.</div>" +
+    "<div class='kv'><b>Deliberately not built:</b> declare_incident, escalate or page, file_ticket, notify_customer, post_to_channel, write_crm, publish_root_cause, and an alert to the PM (the detector's own alert does that).</div>";
+
+  // 03 Loop
+  var boxes = ""; for (var i = 1; i <= CEIL; i++) boxes += "<span class='box" + (i <= S.turn ? (S.loop === "escalated" && i === S.turn ? " fail" : " used") : "") + "'>" + i + "</span>";
+  $("p3").innerHTML = "<div class='turns'>" + boxes + "</div>" +
+    "<div class='kv'><b>Turn " + S.turn + " of " + CEIL + "</b> · retries used: " + S.retries + " of 1 per failed read · status: " +
+    (S.loop === "done" ? badge("ok", "DONE") : S.loop === "running" ? badge("warn", "RUNNING") : S.loop === "escalated" ? badge("fail", "HANDED BACK") : badge("na", "IDLE")) + "</div>" +
+    "<div class='kv'>Path: reads in parallel, calculate, draft all three, verify. The last turn is for one redraft. Turns multiply cost, so the ceiling is a unit-economics decision.</div>" +
+    "<div class='kv'><b>Hands back to the PM after:</b> 2 consecutive failed reads, 2 failed verification passes, or input too incomplete to tell what the data shows.</div>" +
+    "<div class='kv'><b>Targets (proposed, measured in Module 5):</b> p95 under 20s from flag event to draft ready, under $0.25 per brief. Idle cost is zero: no model runs between flags. Repeat events cost no model call.</div>" +
+    (S.esc ? "<div class='kv' style='color:#8a1c1c'><b>Handed back:</b> " + esc(S.esc.reason) + "</div>" : "");
+
+  // 04 Memory
+  var corrs = sess ? Object.keys(sess.corrections) : [], edited = ["status", "slack", "support"].filter(function (k) { return S.dirty[k]; });
+  $("p4").innerHTML = "<table><tr><th>Scope</th><th>Holds</th><th>Now</th></tr>" +
+    "<tr><td>Turn</td><td>Raw detector readings and CRM rows</td><td>" + (S.scope === "held" ? badge("warn", "HELD") : S.scope === "cleared" ? badge("ok", "CLEARED") : badge("na", "EMPTY")) + "</td></tr>" +
+    "<tr><td>Session (flag " + FLAG.id + ")</td><td>Brief, drafts, PM edits, PM corrections, the \"this flag has a brief\" record</td><td>" + (sess ? badge("ok", "OPEN") : badge("na", "EMPTY")) + "</td></tr>" +
+    "<tr><td>User</td><td>Nothing in V1</td><td>" + badge("na", "NONE") + "</td></tr>" +
+    "<tr><td>Team</td><td>Nothing. Nothing crosses PMs or incidents.</td><td>" + badge("na", "NONE") + "</td></tr></table>" +
+    "<div class='kv'><b>Never remembered:</b> tier and ARR. Every run re-reads the CRM. A brief is a dated snapshot, and its figures are never reused as input.</div>" +
+    (sess ? "<div class='kv'><b>Briefs built for this flag:</b> " + sess.built + " · <b>PM edits kept:</b> " + (edited.length ? edited.join(", ") : "none") +
+      " · <b>PM corrections:</b> " + (corrs.length ? corrs.join(", ") : "none") + "</div>" +
+      "<div class='kv'><b>Expires:</b> when the PM closes the incident, or Dec 19, 09:47 (24h after the flag, proposed), whichever is first.</div>" +
+      "<div class='kv'><b>Write rule:</b> the PM outranks the model. A correction or edit persists and is never overwritten by a later pass. If the data disagrees, Juno shows both and flags the conflict.</div>" +
+      "<div class='bar'><button id='b-close'>Close incident (expire session memory)</button></div>"
+      : "<div class='kv'>No session. A session opens when a flag event arrives, keyed to the flag ID.</div>");
+  var cb = $("b-close"); if (cb) cb.onclick = closeIncident;
+
+  // 05 Permissions
+  $("p5").innerHTML = "<table><tr><th>Class</th><th>Tier</th><th>In this page</th></tr>" +
+    "<tr><td>read</td><td>" + badge("auto", "AUTO") + "</td><td>Reads and the impact calculation. A wrong call costs tokens.</td></tr>" +
+    "<tr><td>draft</td><td>" + badge("auto", "AUTO") + "</td><td>Three drafts on the PM's screen only. A wrong call costs a few seconds of reading.</td></tr>" +
+    "<tr><td>write</td><td>" + badge("blocked", "BLOCKED") + "</td><td>No write tool exists in V1.</td></tr>" +
+    "<tr><td>send</td><td>" + badge("confirm", "CONFIRM") + "</td><td>The PM's own click, after seeing text and destination.</td></tr>" +
+    "<tr><td>send, external, with customer names or ARR</td><td>" + badge("blocked", "BLOCKED") + "</td><td>Irreversible and wide. Never runs.</td></tr></table>" +
+    "<div class='kv'>Starting a run from a flag event needs no click because a run only reads and drafts. Juno never tells anyone a brief is ready, because that would be a send. A real send or push integration touches authentication, so it needs human security review first.</div>" +
+    "<div class='bar'><button disabled>Write to CRM (not built)</button><button disabled>Message a customer (not built)</button></div>" +
+    "<div class='log'>" + (S.plog.length ? S.plog.map(function (p) { return "<div>" + badge(p.tier, p.tier.toUpperCase()) + " " + esc(p.t) + "</div>"; }).join("") : "<div>No actions yet.</div>") + "</div>";
+
+  // 06 Verification
+  var row = function (label, k, ch) { return "<tr><td>" + label + "</td><td>" + stBadge(ch.s) + "</td><td>" + esc(ch.d || "") + "</td></tr>"; };
+  $("p6").innerHTML = "<table><tr><th>Check</th><th>Result</th><th>Detail</th></tr>" +
+    row("Trigger", "t", S.trigger) + row("Arithmetic", "a", c.arithmetic) + row("Citation", "c", c.citation) +
+    row("External-draft scan", "e", c.external) + row("Labeling", "l", c.labeling) + row("Freshness", "f", c.freshness) + "</table>" +
+    "<div class='kv'><b>Cannot be machine-checked:</b> wording and tone. The PM reads every draft, and nothing is sent without their click.</div>" +
+    "<div class='kv'><b>When a check fails:</b> the brief still shows, with a banner naming the check. Failed totals are withheld. A failed external scan disables that send button. Uncited claims are removed and listed. Two failed passes hand back to the PM. Nothing is silently dropped.</div>" +
+    (S.removed.length ? "<div class='kv'><b>Removed, uncited:</b> " + S.removed.map(esc).join(" ") + "</div>" : "");
+
+  // chips
+  var failed = ["arithmetic", "citation", "external", "labeling"].filter(function (k) { return c[k].s === "fail"; }).length + (S.trigger.s === "fail" ? 1 : 0);
+  var chips = [
+    ["s1", "01", "Context", I ? (I.crm === "fail" || I.det === "fail" ? "source failed" : "inputs read") : "waiting", I && (I.crm === "fail" || I.det === "fail") ? "bad" : (c.freshness.s === "labeled" ? "amber" : "")],
+    ["s2", "02", "Tools", S.trace.length + " calls", ""],
+    ["s3", "03", "Loop", "turn " + S.turn + "/" + CEIL + (S.loop === "escalated" ? ", handed back" : ""), S.loop === "escalated" ? "bad" : ""],
+    ["s4", "04", "Memory", sess ? "session open" : "empty", ""],
+    ["s5", "05", "Permissions", S.plog.length + " actions", S.plog.some(function (p) { return p.tier === "blocked"; }) ? "amber" : ""],
+    ["s6", "06", "Verification", failed ? failed + " failed" : (c.arithmetic.s === "pending" ? "not run" : "pass"), failed ? "bad" : ""]
+  ];
+  $("chips").innerHTML = chips.map(function (x) { return "<a class='chip " + x[4] + "' href='#" + x[0] + "'><b>" + x[1] + "</b>" + x[2] + ": " + esc(x[3]) + "</a>"; }).join("");
+}
+function renderAll() { renderTrigger(); renderBanners(); renderSide(); }
+
+function closeIncident() {
+  if (S.running) return;
+  S.session = null; S.loop = "idle"; S.esc = null; S.scope = "empty"; S.turn = 0; S.retries = 0; S.trace = []; S.removed = []; S.inputs = null;
+  S.dirty = { status: false, slack: false, support: false }; S.sent = { status: false, slack: false, support: false }; S.juno = {}; S.pending = {}; S.extBlocked = false;
+  S.trigger = { s: "pending", d: "No flag event yet." }; resetChecks();
+  ["status", "slack", "support"].forEach(function (id) {
+    var ui = UI[id]; ui.ta.value = ""; ui.ta.readOnly = false; ui.send.disabled = false; ui.reset.disabled = false; ui.kept.style.display = "none"; ui.confirm.style.display = "none"; ui.warn.textContent = "";
+    var st = $("st-" + id); st.textContent = "DRAFT, NOT SENT. The PM reviews and sends."; st.className = "stamp";
+  });
+  $("brief").style.display = "none"; $("nobrief").style.display = "block";
+  plog("auto", "Incident closed: session memory expired");
+  elog("Incident closed by the PM: session memory expired (brief, edits, corrections, flag record).");
+  renderAll();
+}
+
+// ---------- Wire up ----------
+makeDraft("status", "status page (public)", "Publish to status page", true);
+makeDraft("slack", "product Slack channel", "Post to product Slack channel", false);
+makeDraft("support", "support team", "Send to support team", false);
+$("b-push").addEventListener("click", function () { run("push"); });
+$("b-poll").addEventListener("click", function () { run("poll"); });
+$("b-manual").addEventListener("click", function () { run("manual"); });
+$("impact").addEventListener("click", function (e) {
+  var t = e.target; if (!t.getAttribute || !t.getAttribute("data-act") || S.running || !S.session) return;
+  var name = t.getAttribute("data-name");
+  if (t.getAttribute("data-act") === "excl") { S.session.corrections[name] = true; elog("PM correction: " + name + " marked not affected. Juno re-reads the sources and rebuilds. The correction outranks the model."); plog("auto", "PM correction stored in session memory: " + name); }
+  else { delete S.session.corrections[name]; elog("PM removed the correction for " + name + ". Juno re-reads and rebuilds."); }
+  run("correction");
+});
+elog("Detector poll 09:45: no open flags.");
+renderAll();
+</script>
+</body>
+</html>
