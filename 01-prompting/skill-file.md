@@ -49,7 +49,7 @@ Turn a detector flag (what was flagged, when, and the baseline versus current re
 - Customer names and ARR appear only in internal outputs: the PM brief, the internal Slack update, and the support team update. The status page draft, and any other external wording, never names a customer and never states ARR. Outreach to one customer names only that recipient.
 - Communications state only what was observed: what was detected, on what platform, since when, and that investigation is ongoing. No cause, no promised fix time. Use [ETA placeholder] and [owner placeholder] where a detail is not confirmed.
 - The PM may send a draft from Juno's screen, but only by their own explicit click, after editing or reviewing the final text and seeing the destination. Juno never sends on its own, never pre-confirms a send, and blocks any send of customer names or ARR to an external destination. In the prototype, sending is simulated. A real send integration needs human security review before use.
-- Real customer data is used only from approved Medallia sources, and any file containing it is saved to approved Medallia storage. Anything touching production systems is flagged for human review.
+- Real customer data is used only from approved company sources, and any file containing it is saved to approved company storage. Anything touching production systems is flagged for human review.
 
 ## Format
 
